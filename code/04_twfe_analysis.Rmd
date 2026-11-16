@@ -39,7 +39,7 @@ birth_panel_filtered <- birth_panel_filtered %>%
 ## restrict to people who lived in same house during window 
 birth_panel_filtered <- birth_panel_filtered %>% 
   filter(year %in% 2010:2018) %>% 
-  filter(v104 > 5) ## number of years in the same house 
+  filter(v104 > 5, v104 <= 95) ## more than 5 years at current residence (95 = always); drops visitors (96)
 
 ## birth panel filtered 
 birth_panel_filtered <- birth_panel_filtered %>%
@@ -85,8 +85,13 @@ lpm_model3 <- feols(
     v714 +    ## currently working
     v106 +    ## educ level
     islam +   ## islam variable 
-    v158 +    ## frequency of listening to the radio§
-    v159,     ## Frequency of watching television     
+    v158 +    ## frequency of listening to the radio
+    v159 +    ## Frequency of watching television
+    v384a +   ## heard family planning message on radio
+    v384b,    ## heard family planning message on tv
+              ## (v384d, FP by mobile text, excluded as potentially
+              ## post-treatment; estimates unchanged by its inclusion or
+              ## by v384c, FP message in print)
   fixef = c("v012", "v001", "year", "year_X_early_birth"),
   data = birth_panel_filtered,
   cluster = ~v001)
@@ -109,7 +114,8 @@ lpm_model5 <- feols(
     v106 +    ## educ level
     islam +   ## Islam variable 
     v158 +    ## frequency of listening to the radio
-    v159 +    ## Frequency of watching television 
+    v159 +    ## Frequency of watching television
+    v384a + v384b +  ## heard family planning message on radio/tv
     nl_mean_wght_v_i + gdp_wght  + temp_mean + rain_mean,  ## time varying covariates
   fixef = c("v012", "v001", "year", "year_X_early_birth"), ## age, cluster, year FEs 
   data = birth_panel_filtered,
@@ -198,19 +204,91 @@ ggsave(plot = effect_plot, filename = here("figures", "fig4_effect_plot.png"),
 ```
 
 ```{r}
-modelsummary(
-  list(
-    "Model 1" = lpm_model1,
-    "Model 2" = lpm_model2,
-    "Model 3" = lpm_model3,
-    "Model 4" = lpm_model4,
-    "Model 5" = lpm_model5,
-    "Model 6" = lpm_model6
-  ),
-  siunitx = FALSE,
-  stars = TRUE,
-  output = here("figures", "main_result.tex")
-)
+## emit the manuscript's exact tabular format (booktabs, \addlinespace
+## between coefficient blocks, FE rows before the midrule, {,} separators)
+models <- list(lpm_model1, lpm_model2, lpm_model3, lpm_model4, lpm_model5, lpm_model6)
+
+fmt_est <- function(m, term) {
+  td <- broom::tidy(m) %>% filter(term == !!term)
+  if (nrow(td) == 0) return(c("", ""))
+  stars <- with(td, ifelse(p.value < 0.001, "***",
+                    ifelse(p.value < 0.01, "**",
+                    ifelse(p.value < 0.05, "*", ""))))
+  c(sprintf("%.3f%s", td$estimate, stars), sprintf("(%.3f)", td$std.error))
+}
+
+coef_rows <- tribble(
+  ~term, ~label,
+  "(Intercept)", "Intercept",
+  "pop_share_covered_3g_lag1", "\\% Pop. Covered by 3G (lag 1y)",
+  "pop_share_covered_2g_lag1", "\\% Pop. Covered by 2G (lag 1y)",
+  "num_prev_children_pre_window", "Prior Children (pre-window)",
+  "v190", "Wealth Index",
+  "v714", "Working",
+  "v106", "Education",
+  "islam", "Muslim",
+  "v159", "Watches TV Freq.",
+  "v158", "Listens to radio Freq.",
+  "v384a", "Heard Family Planning Messaging on Radio",
+  "v384b", "Heard Family Planning Messaging on TV",
+  "nl_mean_wght_v_i", "Night Lights per Capita (Cluster-year Level)",
+  "gdp_wght", "GDP per Capita (Cluster-year Level)",
+  "temp_mean", "Mean Temperature (Cluster-year Level)",
+  "rain_mean", "Mean Rainfall (Cluster-year Level)")
+
+lines <- c("\\begin{tabular}{lcccccc}", "\\toprule",
+           paste0(" & ", paste(sprintf("Model %d", 1:6), collapse = " & "), " \\\\"),
+           "\\midrule")
+for (i in seq_len(nrow(coef_rows))) {
+  cells <- map(models, fmt_est, term = coef_rows$term[i])
+  if (all(map_chr(cells, 1) == "")) next
+  lines <- c(lines,
+             paste0(coef_rows$label[i], " & ",
+                    paste(map_chr(cells, 1), collapse = " & "), " \\\\"),
+             paste0(" & ", paste(map_chr(cells, 2), collapse = " & "), " \\\\"))
+  if (i < nrow(coef_rows)) lines <- c(lines, "\\addlinespace")
+}
+
+fe_row <- function(label, fe_name) {
+  marks <- map_chr(models, function(m) {
+    if (fe_name %in% names(m$fixef_sizes)) "X" else ""
+  })
+  paste0(label, " & ", paste(marks, collapse = " & "), " \\\\")
+}
+lines <- c(lines,
+           fe_row("FE: Year", "year"),
+           fe_row("FE: 2010/2011 Birth $\\times$ Year", "year_X_early_birth"),
+           fe_row("FE: Birth Year", "v012"),
+           fe_row("FE: Cluster", "v001"),
+           fe_row("FE: Mother", "caseid"),
+           "\\midrule")
+
+big <- function(x) formatC(x, format = "d", big.mark = "{,}")
+big1 <- function(x) formatC(x, format = "f", digits = 1, big.mark = "{,}")
+r2v <- function(m, what) {
+  v <- suppressWarnings(fixest::r2(m, what))
+  if (is.na(v)) "" else sprintf("%.3f", v)
+}
+gof_line <- function(label, f) {
+  paste0(label, " & ", paste(map_chr(models, f), collapse = " & "), " \\\\")
+}
+lines <- c(lines,
+  gof_line("Observations (Person-years)", function(m) big(nobs(m))),
+  gof_line("R$^2$", function(m) r2v(m, "r2")),
+  gof_line("Adj. R$^2$", function(m) r2v(m, "ar2")),
+  gof_line("Within R$^2$", function(m) r2v(m, "wr2")),
+  gof_line("Adj. Within R$^2$", function(m) r2v(m, "war2")),
+  gof_line("AIC", function(m) big1(AIC(m))),
+  gof_line("BIC", function(m) big1(BIC(m))),
+  gof_line("RMSE", function(m) sprintf("%.2f", sqrt(mean(resid(m)^2)))),
+  paste0("Std.Errors & ", paste(rep("by: Cluster", 6), collapse = " & "), " \\\\"),
+  "\\bottomrule",
+  paste0("\\multicolumn{7}{c}{\\textit{Significance levels:}, ",
+         "$^{*} p < 0.05$, $^{**} p < 0.01$, $^{***} p < 0.001$} \\\\"),
+  "\\hline",
+  "\\end{tabular}")
+
+writeLines(lines, here("figures", "main_result.tex"))
 ```
 
 
@@ -297,6 +375,41 @@ coef_df_marriage <- broom::tidy(lpm_mono_poly) %>%
   mutate(subgroup = factor(subgroup, levels = c("Monogamous", "Polygamous"))) %>% 
   mutate(panel = "Union Type")
 
+
+## ---- Effect heterogeneity by education ----
+## v106: 0 none, 1 primary, 2 secondary, 3 higher; grouped so each stratum is
+## well populated. v106 is dropped from the controls here (it is the moderator).
+birth_panel_filtered <- birth_panel_filtered %>%
+  mutate(
+    edu_group = case_when(
+      v106 == 0 ~ "No education",
+      v106 == 1 ~ "Primary",
+      v106 %in% 2:3 ~ "Secondary or higher"
+    ),
+    edu_group = factor(edu_group,
+                       levels = c("No education", "Primary", "Secondary or higher"))
+  )
+
+## fully stratified (separate model per group, as in the North/South panel):
+## each stratum gets its own fixed effects, so location-specific trends among
+## educated women are absorbed within stratum
+coef_df_edu <- map_dfr(levels(birth_panel_filtered$edu_group), function(g) {
+  m <- feols(
+    birth ~ pop_share_covered_3g_lag1 + pop_share_covered_2g_lag1 +
+      v190 + v714 + v130 + v158 + v159 + num_prev_children_pre_window,
+    fixef = c("v012", "v001", "year", "year_X_early_birth"),
+    data = birth_panel_filtered %>% filter(edu_group == g),
+    cluster = ~v001
+  )
+  broom::tidy(m) %>%
+    filter(term == "pop_share_covered_3g_lag1") %>%
+    mutate(subgroup = g)
+}) %>%
+  mutate(
+    subgroup = factor(subgroup,
+                      levels = c("No education", "Primary", "Secondary or higher")),
+    panel = "Education"
+  )
 
 ## ---- Effect heterogeneity by North/South ----
 birth_panel_filtered <- birth_panel_filtered %>%
@@ -398,13 +511,20 @@ baseline_marriage <- birth_panel_filtered %>%
   summarize(baseline = mean(birth, na.rm = TRUE)) %>%
   rename(subgroup = polygamous_marriage)
 
-baselines <- bind_rows(baseline_region, baseline_nl, baseline_phone, baseline_marriage)
+baseline_edu <- birth_panel_filtered %>%
+  filter(!is.na(edu_group)) %>%
+  group_by(subgroup = as.character(edu_group)) %>%
+  summarize(baseline = mean(birth, na.rm = TRUE))
+
+baselines <- bind_rows(baseline_region, baseline_nl, baseline_phone,
+                       baseline_marriage, baseline_edu)
 ```
 
 
 ```{r}
 ## ---- Combine and plot ----
-coef_all <- bind_rows(coef_df_nl, coef_df_phone, coef_df_marriage, coef_df_region) %>%
+coef_all <- bind_rows(coef_df_nl, coef_df_phone, coef_df_marriage, coef_df_region,
+                      coef_df_edu) %>%
   left_join(baselines, by = "subgroup") %>%
   mutate(
     estimate  = estimate  / baseline,
@@ -417,7 +537,9 @@ coef_all <- bind_rows(coef_df_nl, coef_df_phone, coef_df_marriage, coef_df_regio
   mutate(subgroup = factor(subgroup, levels = c("Low", "Medium", "High",
                                                 "Northern Nigeria", "Southern Nigeria",
                                                 "Owns Mobile Phone", "No Mobile Phone",
-                                                "Monogamous", "Polygamous")))
+                                                "Monogamous", "Polygamous",
+                                                "No education", "Primary",
+                                                "Secondary or higher")))
 
 heterogeneity_plot <- ggplot(coef_all, aes(x = estimate, y = subgroup)) +
   geom_vline(xintercept = 0, colour = "gray50", lty = 2) +
@@ -449,7 +571,7 @@ heterogeneity_plot
 ggsave(
   plot = heterogeneity_plot,
   filename = here("figures", "fig5_effect_heterogeneity_combined.png"),
-  height = 8, width = 7, bg = "white"
+  height = 9.5, width = 7, bg = "white"
 )
 ```
 

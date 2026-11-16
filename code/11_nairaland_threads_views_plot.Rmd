@@ -7,7 +7,7 @@ Summary: Create figure with cumulative Nairaland family-life threads in the
 analysis corpus (panel A) and cumulative views of those threads (panel B),
 2005-2018. The corpus is every scraped thread (all seven family-life title
 domains), so the count matches the denominators used in the post-level
-analyses (Rmds 12-14).
+analyses (scripts 12 and 13).
 
 ```{r}
 ## Library packages

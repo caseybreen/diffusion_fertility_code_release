@@ -1,0 +1,39 @@
+% Workflow figure: how the Nairaland corpus is constructed and coded.
+% Written by code/20_nairaland_workflow_figure.Rmd; do not edit by hand.
+% Requires: \usepackage{tikz} and \usetikzlibrary{arrows.meta, positioning}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style  = {draw, rounded corners = 2pt, align = center,
+                 font = \footnotesize, inner sep = 5pt, text width = 4.6cm},
+  wide/.style = {box, text width = 7.6cm},
+  lab/.style = {font = \scriptsize\itshape, align = center, text width = 3.4cm},
+  arr/.style  = {-{Stealth[length=2mm]}, thick},
+  node distance = 0.55cm and 0.7cm]
+
+% ---- shared funnel -----------------------------------------------------------
+\node[wide] (census) {\textbf{Census of the Nairaland Family board}\\ 103,277 threads};
+
+\node[wide, below = 0.75cm of census] (screen) {\textbf{Fertility-Related Threads}\\ \textit{Family size, childbearing, family planning, costs of parenting}\\ 1,167 threads; full text of all 43,809 posts collected};
+
+\node[wide, below = 0.75cm of screen] (window) {\textbf{Study window 2010--2018}\\ 603 threads; 16,282 posts};
+
+\draw[arr] (census) -- node[lab, right = 0.15cm] {keyword rules\\ on thread titles} (screen);
+\draw[arr] (screen) -- node[lab, right = 0.15cm] {post-level\\ timestamps} (window);
+
+% ---- branch A: ideals --------------------------------------------------------
+\node[box, below left = 0.9cm and -1.4cm of window] (ideals) {\textbf{Stated family-size ideals}\\ 832 candidate posts hand-coded;\\ 791 state an ideal};
+
+\node[box, below = of ideals] (rationales) {\textbf{Classify Rationales}\\ 210 posts provide\\ explicit rationale};
+
+% ---- branch B: scripts -------------------------------------------------------
+\node[box, below right = 0.9cm and -1.4cm of window] (scripts) {\textbf{Endorsement analysis}\\ 1,420 posts endorse or reject\\ a fertility-related script};
+
+\draw[arr] (window.south) -- ++(0, -0.3) -| (ideals.north);
+\draw[arr] (window.south) -- ++(0, -0.3) -| (scripts.north);
+\draw[arr] (ideals) -- (rationales);
+
+\end{tikzpicture}
+\caption{Construction of the Nairaland analysis corpus. All 103,277 threads on the Family board were screened by title keywords; the full text of every thread in the four fertility-relevant domains was collected. Posts written 2010--2018 form the analysis corpus. The left branch identifies posts stating an ideal family size and codes the rationales they give; the right branch codes every post for endorsement of and opposition to three fertility scripts. Candidate ideal posts were identified by a language-model screen and then hand-coded by two coders, with disagreements reconciled. Script codes are from two independent language-model codings under identical instructions; a post is counted only where both codings agree. No keyword filtering was applied within threads.}
+\label{fig:nairaland_workflow}
+\end{figure}

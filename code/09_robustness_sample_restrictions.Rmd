@@ -41,7 +41,7 @@ birth_panel_filtered <- birth_panel_filtered %>%
 ## restrict to people who lived in same house during window 
 birth_panel_filtered <- birth_panel_filtered %>% 
   filter(year %in% 2010:2018) %>% 
-  filter(v104 > 5) ## number of years in the same house 
+  filter(v104 > 5, v104 <= 95) ## more than 5 years at current residence (95 = always); drops visitors (96)
 
 ## birth panel filtered 
 birth_panel_filtered <- birth_panel_filtered %>%
@@ -147,6 +147,42 @@ model_df_restricted <- coef_model2 %>%
   bind_rows(coef_model4) %>% 
   bind_rows(coef_model5) %>% 
   bind_rows(coef_model6) %>% 
+  filter(term == "pop_share_covered_3g_lag1")
+```
+
+## stricter residence restriction: 10+ years at current residence, which covers
+## the whole 2010-2018 window including the lagged exposure year (2009)
+
+```{r}
+birth_panel_10yr <- birth_panel_filtered %>% 
+  filter(v104 >= 10, v104 <= 95)
+
+lpm_10yr_baseline <- feols( 
+  birth ~ pop_share_covered_3g_lag1 + pop_share_covered_2g_lag1 +
+    num_prev_children_pre_window,
+  fixef = c("v012", "v001", "year", "year_X_early_birth"),
+  data = birth_panel_10yr,
+  cluster = ~v001)
+
+lpm_10yr_tv <- feols(
+  birth ~ pop_share_covered_3g_lag1 + pop_share_covered_2g_lag1 +
+    num_prev_children_pre_window + 
+    nl_mean_wght_v_i + gdp_wght  + temp_mean + rain_mean,
+  fixef = c("v012", "v001", "year", "year_X_early_birth"),
+  data = birth_panel_10yr,
+  cluster = ~v001)
+
+lpm_10yr_fe <- feols(
+  birth ~ pop_share_covered_3g_lag1 + pop_share_covered_2g_lag1  +
+    nl_mean_wght_v_i + gdp_wght  + temp_mean + rain_mean,
+  fixef = c("caseid", "year", "year_X_early_birth"),
+  data = birth_panel_10yr,
+  cluster = ~v001)
+
+model_df_10yr <- bind_rows(
+  broom::tidy(lpm_10yr_baseline, conf.int = TRUE) %>% mutate(model = "Baseline", controls = "No"),
+  broom::tidy(lpm_10yr_tv, conf.int = TRUE) %>% mutate(model = "+ Time-varying Controls", controls = "No"),
+  broom::tidy(lpm_10yr_fe, conf.int = TRUE) %>% mutate(model = "+ Time-varying Controls + Mother FEs", controls = "Yes")) %>% 
   filter(term == "pop_share_covered_3g_lag1")
 ```
 
@@ -299,8 +335,12 @@ model_df <- coef_model2 %>%
 baseline = 17
 
 model_df <- model_df %>% 
-  mutate(sample = "No Sample Restrictions") %>% 
-  bind_rows(model_df_restricted %>% mutate(sample = "Restrictions")) %>% 
+  mutate(sample = "No sample restrictions") %>% 
+  bind_rows(model_df_restricted %>% mutate(sample = "Main sample (more than 5 years at residence)")) %>% 
+  bind_rows(model_df_10yr %>% mutate(sample = "10+ years at residence")) %>% 
+  mutate(sample = factor(sample, levels = c("Main sample (more than 5 years at residence)",
+                                            "10+ years at residence",
+                                            "No sample restrictions"))) %>% 
   mutate(
     estimate = estimate *100/ baseline,
     std.error = std.error *100/ baseline,
@@ -321,10 +361,11 @@ effect_plot <- model_df %>%
   filter(controls == "No" | model == "+ Time-varying Controls + Mother FEs" & controls == "Yes") %>% 
   ggplot(aes(x = model, y = estimate)) +
   geom_vline(xintercept = 0, colour = "gray50", lty = 2) +
-  geom_linerange(aes(ymin = CI_90_low, ymax = CI_90_high, color = sample), size = 1.3, position = position_dodge(width = 0.3)) +
+  geom_linerange(aes(ymin = CI_90_low, ymax = CI_90_high, color = sample), size = 1.3, position = position_dodge(width = 0.45)) +
   geom_pointrange(aes(ymin = CI_95_low, ymax = CI_95_high, color = sample, shape = model),
-                  position = position_dodge(width = 0.3), size = 1.5, stroke = 1.5, fill = "white", linewidth = .8) +
+                  position = position_dodge(width = 0.45), size = 1.5, stroke = 1.5, fill = "white", linewidth = .8) +
   scale_y_continuous(labels = function(x) x * 100) + 
+  scale_x_discrete(labels = function(x) str_wrap(x, 24)) + 
   scale_shape_manual(values = c("Baseline" = 21, "+ Time-varying Controls" = 22, "+ Time-varying Controls + Mother FEs" = 23)) +  # ◯ and ⬜
   labs(x = "",
     y = "Birth Probability Change (%)",

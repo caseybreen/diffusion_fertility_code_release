@@ -73,6 +73,10 @@ select(caseid,# caseid for individual women
        v613,  # ideal number of children 
        v158,  # Frequency of listening to the radio
        v159,  # Frequency of watching television 
+       v384a, # heard family planning on radio, last few months
+       v384b, # heard family planning on tv, last few months
+       v384c, # heard family planning in newspaper/magazine
+       v384d, # heard family planning by text message on mobile
        v301,  # Birth control 
        v313,  # Birth control (none, traditional, modern)
        v743a, # Empowerment var 

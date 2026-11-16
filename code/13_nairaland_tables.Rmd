@@ -1,0 +1,613 @@
+---
+title: "Nairaland tables"
+author: Casey Breen
+---
+
+Summary: Create the four Nairaland tables.
+
+- Table 1: fertility scripts (`figures/nairaland_scripts_table.tex`)
+- Reliability of the script coding, reported in the text (`figures/nairaland_scripts_reliability.tex`)
+- Table A1: thread-selection keywords (`figures/nairaland_keywords_table.tex`)
+- Table A5: developmental idealism quotes (`figures/nairaland_di_quotes_table.tex`)
+
+Run after `code/scraping/run_nairaland.R` has built the two analysis files
+(`data/scripts_coded_consensus.csv` and `data/nairaland_ideals_master.csv`).
+
+```{r}
+## Library packages
+library(here)
+source(here("code", "helpers.R"))
+```
+
+## load data
+
+```{r}
+## consensus script codes, one row per post
+sc <- read_csv(here("data", "scripts_coded_consensus.csv"))
+
+## agreement between the two LLM codings, by code
+rel <- read_csv(here("data", "nairaland", "qualitative_coding", "fertility_scripts",
+                     "scripts_coding_reliability.csv"))
+
+## post text
+posts <- read_csv(here("data", "nairaland", "prep", "posts_complete.csv"),
+                  col_select = c(tid, page, k, text, year))
+
+## thread listings with domain indicators
+threads <- read_csv(here("data", "nairaland", "prep", "threads_analysis.csv"))
+
+## reconciled human coding of stated ideals
+master <- read_csv(here("data", "nairaland_ideals_master.csv"))
+```
+
+## Table 1: fertility scripts
+
+Create the fertility-scripts exhibit (Table): prevalence of three
+cultural scripts - planned fertility, modern contraception/medical authority,
+and female reproductive autonomy - among all posts in the analysis corpus,
+2010-2018, with a verbatim example of each.
+
+Counts use the CONSENSUS coding: two independent LLM codings of the same
+16,282 posts under the same frozen codebook, with a post counted only where
+both codings agree (built by code/scraping/5_build_consensus_coding.R). This
+is high precision and low recall by construction, so the counts are a lower
+bound on prevalence. The discarded share differs by dimension (35% of flagged
+posts for planned fertility, 27% for modern contraception, 59% for autonomy),
+so cross-script comparisons of level are conservative by differing amounts;
+per-dimension reliability is in
+data/nairaland/qualitative_coding/fertility_scripts/scripts_coding_reliability.csv.
+
+### build table
+
+```{r}
+## verbatim excerpts, chosen from coder-nominated exemplars; each is checked
+## below to appear verbatim in its source post
+examples <- tribble(
+  ~script, ~tid, ~page, ~k, ~example,
+  "planning", 3264213, 0, 11,
+  "Condoms and self control. We've been married 5 years and have just 1 child. As planned.",
+  "medical", 3264213, 0, 2,
+  "we went to d hospital, they gave us a booklet, I went home n compared my options. I went for implanon. they are all free, here in abuja general hospitals.",
+  "autonomy", 2404863, 0, 13,
+  "For goodness sake, it's her body! Every pregnancy comes with it's own risks and at the end of the day, it's up to the woman (and no one else) to take care of her body.")
+
+check <- examples %>%
+  left_join(posts %>% select(tid, page, k, text), by = c("tid", "page", "k"))
+stopifnot(str_detect(fixed(check$text), fixed(check$example)))
+
+## each exemplar must itself be consensus-positive on the script it illustrates
+ex_codes <- examples %>%
+  left_join(sc, by = c("tid", "page", "k")) %>%
+  mutate(own = case_when(script == "planning" ~ endorses_planning,
+                         script == "medical"  ~ endorses_modern,
+                         script == "autonomy" ~ endorses_autonomy))
+stopifnot(all(ex_codes$own == 1))
+
+examples <- examples %>% select(script, example)
+
+defs <- tribble(
+  ~script,    ~label,                                  ~definition,
+  "planning", "Planned fertility",                     "States an intention or recommendation to space, time, limit, or stop births",
+  "medical",  "Modern contraception / medical authority", "Favourably invokes a modern contraceptive method or medical authority regarding contraception",
+  "autonomy", "Female reproductive autonomy",          "Asserts a woman's own authority over whether, when, or how many children to have, or over contraception")
+
+## endorsing counts (planning/medical/autonomy) vs opposing counts from the
+## counter-script pass (opposes_planning/opposes_modern/denies_autonomy)
+scripts_tab <- defs %>%
+  left_join(examples, by = "script") %>%
+  mutate(n = c(sum(sc$endorses_planning), sum(sc$endorses_modern), sum(sc$endorses_autonomy)),
+         pct = 100 * n / nrow(sc),
+         n_opp = c(sum(sc$opposes_planning), sum(sc$opposes_modern),
+                   sum(sc$denies_autonomy)),
+         pct_opp = 100 * n_opp / nrow(sc),
+         ratio = n / n_opp)
+
+n_any <- sum(sc$endorses_planning == 1 | sc$endorses_modern == 1 | sc$endorses_autonomy == 1)
+n_any_opp <- sum(sc$opposes_planning == 1 | sc$opposes_modern == 1 |
+                   sc$denies_autonomy == 1)
+
+write_csv(scripts_tab %>% select(label, definition, example, n, pct, n_opp, pct_opp, ratio),
+          here("figures", "nairaland_scripts_table.csv"))
+```
+
+### latex version
+
+```{r}
+scripts_tex <- c(
+  "\\begin{table}[t]",
+  "\\centering",
+  "\\footnotesize",
+  "\\begin{tabular}{p{4cm}p{5.6cm}rrrrr}",
+  "\\toprule",
+  " & & \\multicolumn{2}{c}{\\textbf{Endorsing}} & \\multicolumn{2}{c}{\\textbf{Opposing}} & \\textbf{Ratio} \\\\",
+  "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-7}",
+  "\\textbf{Script} & \\textbf{Definition} & \\textit{Posts} & \\textit{\\%} & \\textit{Posts} & \\textit{\\%} & \\textit{endorse/oppose} \\\\",
+  "\\midrule",
+  paste0(sprintf("%s & %s & %s & %.1f & %s & %.1f & %.1f \\\\",
+                 scripts_tab$label, scripts_tab$definition,
+                 scales::comma(scripts_tab$n), scripts_tab$pct,
+                 scales::comma(scripts_tab$n_opp), scripts_tab$pct_opp, scripts_tab$ratio),
+         c(rep("\n\\addlinespace", nrow(scripts_tab) - 1), "")),
+  "\\midrule",
+  sprintf("Any script & & %s & %.1f & %s & %.1f & %.1f \\\\",
+          scales::comma(n_any), 100 * n_any / nrow(sc),
+          scales::comma(n_any_opp), 100 * n_any_opp / nrow(sc),
+          n_any / n_any_opp),
+  "\\bottomrule",
+  "\\end{tabular}",
+  sprintf(paste0(
+    "\\caption{Fertility scripts in Nairaland family-life threads, ",
+    "2010--2018. All %s posts in the %d threads active ",
+    "during this period were individually classified on each of the three ",
+    "binary dimensions: \\textit{planned fertility}, \\textit{modern ",
+    "contraception or medical authority}, and \\textit{female reproductive ",
+    "autonomy}. Endorsing posts affirm the script (e.g., ",
+    "announcing a plan to limit or space births, recommending a ",
+    "contraceptive method or clinic, or asserting a woman's right to decide ",
+    "her own childbearing). Opposing posts express a contrary position or ",
+    "directly reject the script (e.g., insisting that births ",
+    "be left to God or nature, condemning modern contraception as sinful or ",
+    "harmful, or assigning reproductive decisions to the husband or family). ",
+    "Every post was classified twice, by two independent language models ",
+    "working from the same codebook, calibrated on 106 examples hand-coded ",
+    "by the author, without access to each other's codes; ",
+    "a post is counted here only where both codings agree. Because posts the ",
+    "two codings dispute are excluded, these counts are a lower bound on ",
+    "prevalence, and the excluded share is larger for the dimensions the ",
+    "coders agreed on least (%.0f\\%% of posts flagged for planned fertility ",
+    "by either coding, %.0f\\%% for modern contraception, and %.0f\\%% for ",
+    "reproductive autonomy). Agreement before the consensus rule was ",
+    "$\\kappa = %.2f$, %.2f, and %.2f respectively.}"),
+          scales::comma(nrow(sc)), n_distinct(sc$tid),
+          rel$pct_discarded[rel$dimension == "endorses_planning"],
+          rel$pct_discarded[rel$dimension == "endorses_modern"],
+          rel$pct_discarded[rel$dimension == "endorses_autonomy"],
+          rel$kappa[rel$dimension == "endorses_planning"],
+          rel$kappa[rel$dimension == "endorses_modern"],
+          rel$kappa[rel$dimension == "endorses_autonomy"]),
+  "\\label{tab:nairaland_scripts}",
+  "\\end{table}")
+
+writeLines(scripts_tex, here("figures", "nairaland_scripts_table.tex"))
+```
+
+## Reliability of the script coding
+
+Appendix table documenting how the consensus fertility-script coding
+was built. Reports, for each of the six dimensions, the number of posts each
+independent coding flagged, the consensus count (both codings), the union
+count (either coding), percent agreement, and Cohen's kappa.
+
+This table is what justifies the consensus rule used in the main scripts
+table above: it shows how much the two codings agreed before posts they
+disputed were dropped, and therefore how conservative each row of that table
+is. Inputs built by code/scraping/5_build_consensus_coding.R.
+
+### build table
+
+```{r}
+script_labels <- c(endorses_planning = "Planned fertility",
+          endorses_modern   = "Modern contraception / medical authority",
+          endorses_autonomy = "Female reproductive autonomy",
+          opposes_planning  = "Planned fertility",
+          opposes_modern    = "Modern contraception / medical authority",
+          denies_autonomy   = "Female reproductive autonomy")
+
+reliability_tab <- rel %>%
+  mutate(label = script_labels[dimension],
+         stance = if_else(str_detect(dimension, "^endorses_"),
+                          "Endorsing", "Opposing")) %>%
+  mutate(stance = factor(stance, levels = c("Endorsing", "Opposing")),
+         label = factor(label, levels = unique(script_labels))) %>%
+  ## same script order in both panels
+  arrange(stance, label) %>%
+  mutate(label = as.character(label))
+
+## kappa values quoted in the caption, read off the data
+kappas <- set_names(rel$kappa, rel$dimension)
+kappa_opposing <- range(kappas[c("opposes_planning", "opposes_modern", "denies_autonomy")])
+
+write_csv(reliability_tab, here("figures", "nairaland_scripts_reliability.csv"))
+```
+
+### latex version
+
+```{r}
+reliability_row <- function(d) {
+  sprintf("%s & %s & %s & %s & %s & %.1f & %.2f \\\\",
+          d$label, scales::comma(d$n_claude), scales::comma(d$n_codex),
+          scales::comma(d$n_consensus), scales::comma(d$n_either),
+          d$pct_agree, d$kappa)
+}
+
+reliability_panel <- function(st) {
+  d <- reliability_tab %>% filter(stance == st)
+  c(sprintf("\\multicolumn{7}{l}{\\textit{%s}} \\\\", st),
+    paste0(map_chr(seq_len(nrow(d)), ~reliability_row(d[.x, ])),
+           c(rep("\n\\addlinespace", nrow(d) - 1), "")))
+}
+
+reliability_tex <- c(
+  "\\begin{table}[t]",
+  "\\centering",
+  "\\footnotesize",
+  "\\begin{tabular}{p{5.2cm}rrrrrr}",
+  "\\toprule",
+  paste("&", "\\multicolumn{2}{c}{\\textbf{Independent codings}} &",
+        "\\multicolumn{2}{c}{\\textbf{Combined}} &",
+        "\\multicolumn{2}{c}{\\textbf{Agreement}} \\\\"),
+  "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
+  paste("\\textbf{Script} & \\textit{Coding A} & \\textit{Coding B} &",
+        "\\textit{Both} & \\textit{Either} & \\textit{\\% agree} &",
+        "\\textit{$\\kappa$} \\\\"),
+  "\\midrule",
+  reliability_panel("Endorsing"),
+  "\\addlinespace",
+  reliability_panel("Opposing"),
+  "\\bottomrule",
+  "\\end{tabular}",
+  sprintf(paste0(
+    "\\caption{Reliability of the fertility-script coding. Each of the %s ",
+    "posts in the analysis corpus was classified twice on all six dimensions, ",
+    "by two different large language models working from the same codebook, ",
+    "neither with access to the other's codes. \\textit{Coding A} and ",
+    "\\textit{Coding B} give the number of posts each flagged; ",
+    "\\textit{Both} is the consensus count reported in Table ",
+    "\\ref{tab:nairaland_scripts}, and \\textit{Either} is the number ",
+    "flagged by at least one coding. Percent agreement is high throughout ",
+    "because all six categories are rare, so $\\kappa$ is the informative ",
+    "statistic. Agreement is substantial for planned fertility ",
+    "($\\kappa$ = %.2f), modern contraception (%.2f), and the three opposing ",
+    "categories (%.2f to %.2f), and moderate for reproductive autonomy ",
+    "(%.2f), which is why the consensus rule discards the largest share of ",
+    "flagged posts for that dimension. Consensus counts should be read as ",
+    "lower bounds rather than as estimates of prevalence.}"),
+          scales::comma(nrow(sc)),
+          kappas[["endorses_planning"]], kappas[["endorses_modern"]],
+          kappa_opposing[1], kappa_opposing[2], kappas[["endorses_autonomy"]]),
+  "\\label{tab:nairaland_scripts_reliability}",
+  "\\end{table}")
+
+writeLines(reliability_tex, here("figures", "nairaland_scripts_reliability.tex"))
+```
+
+## Table A1: thread-selection keywords
+
+Appendix table listing the title-keyword rules used to classify all
+103,277 census threads into seven family-life domains, with the number of
+threads each matched and whether the domain's threads were collected in full.
+
+The keyword lists are not retyped here. They are read out of
+code/scraping/3_classify_and_date.R, which is the script that actually ran,
+and then re-applied to the stored titles and checked against the stored
+`d_*` indicator columns. If the table and the pipeline ever diverge, this
+script fails rather than printing a stale table.
+
+### read the keyword rules out of the classification script
+
+```{r}
+src <- readLines(here("code", "scraping", "3_classify_and_date.R"))
+start <- grep("^domains <- list\\(", src)
+stopifnot(length(start) == 1)
+
+## the list closes mid-line, so grow the block until it parses
+domains <- NULL
+for (end in seq(start, length(src))) {
+  txt <- paste(src[start:end], collapse = "\n")
+  p <- tryCatch(parse(text = txt), error = function(e) NULL)
+  if (!is.null(p)) { domains <- eval(p); break }
+}
+stopifnot(is.list(domains), length(domains) == 7)
+```
+
+### verify the rules reproduce the stored classification exactly
+
+```{r}
+domain_rx <- map(domains, ~ regex(paste(.x, collapse = "|"), ignore_case = TRUE))
+recomputed <- map_dfc(domain_rx, ~ as.integer(
+  str_detect(replace_na(threads$title, ""), .x)))
+names(recomputed) <- paste0("d_", names(domains))
+
+for (nm in names(recomputed)) {
+  stopifnot(identical(as.integer(threads[[nm]]), recomputed[[nm]]))
+}
+cat("all 7 domain indicators reproduced exactly from the source rules\n")
+
+## which domains were collected in full (the censused analysis corpus)
+collected <- c("family_size", "childbearing", "family_planning", "parenting_cost")
+stopifnot(sum(threads$fertility_core | threads$d_parenting_cost == 1) ==
+            sum(rowSums(threads[paste0("d_", collected)]) > 0))
+```
+
+### build table
+
+```{r}
+domain_labels <- c(family_size = "Family size", childbearing = "Childbearing",
+            family_planning = "Family planning",
+            parenting_cost = "Costs of parenting",
+            union_formation = "Union formation", polygyny = "Polygyny",
+            womens_work_autonomy = "Women's work and autonomy")
+
+keywords_tab <- tibble(domain = names(domains)) %>%
+  mutate(label = domain_labels[domain],
+         n_threads = map_int(domain, ~sum(threads[[paste0("d_", .x)]])),
+         patterns = map_chr(domain, ~paste(domains[[.x]], collapse = ", ")),
+         collected = domain %in% collected) %>%
+  arrange(desc(collected), match(domain, c(collected,
+            "union_formation", "womens_work_autonomy", "polygyny")))
+
+n_cens <- sum(threads$fertility_core | threads$d_parenting_cost == 1)
+```
+
+### plain-language keywords
+
+The regular expressions above are exact but hard to read, so the appendix
+table lists the same terms in plain words. These are written by hand, one
+entry per pattern, in the same order; the exact patterns stay in
+figures/nairaland_keywords_table.csv for replication.
+
+```{r}
+plain <- list(
+  family_size = c("family size", "number of children / kids",
+                  "how many kids / children / babies", "many children",
+                  "many kids", "small family", "large family",
+                  "big family", "ideal family", "four children",
+                  "5 children", "five children", "six children",
+                  "6 children", "seven children", "7 children"),
+  childbearing = c("childbearing", "childbirth", "give birth",
+                   "giving birth", "have a baby / babies",
+                   "having a baby / babies", "have (more) children",
+                   "having (more) children", "childless", "childfree",
+                   "no kids", "without children", "waiting on the Lord",
+                   "trying to conceive", "TTC"),
+  family_planning = c("family planning", "birth control",
+                      "contraception / contraceptive", "child spacing",
+                      "condom", "IUD", "Postinor", "prevent(ing) pregnancy",
+                      "unwanted pregnancy", "abortion", "vasectomy"),
+  parenting_cost = c("school fees", "cost of raising / training",
+                     "train(ing) a child", "expensive to raise",
+                     "afford (more) kids / children", "can't afford",
+                     "economy near kids / children / family",
+                     "kids / children near economy"),
+  union_formation = c("marry", "marriage", "married", "wedding",
+                      "husband material",
+                      "single mother / mum / mom / lady", "spinster",
+                      "bride price", "court(ship)", "cohabit"),
+  womens_work_autonomy = c("working wife / mother / woman", "housewife",
+                           "full-time housewife", "stay-at-home",
+                           "career woman", "breadwinner", "wife near work",
+                           "woman near earn / salary", "submission",
+                           "submissive wife", "feminism / feminist",
+                           "gender role", "women empowerment"),
+  polygyny = c("polygamy / polygamous", "polygyny", "second wife",
+               "2nd wife", "two wives", "many wives",
+               "monogamy / monogamous", "co-wife", "co-wives"))
+
+## one plain entry per source pattern, so a new rule cannot be left out
+stopifnot(setequal(names(plain), names(domains)),
+          all(map_int(names(domains), ~length(domains[[.x]])) ==
+                map_int(names(domains), ~length(plain[[.x]]))))
+
+keywords_tab <- keywords_tab %>%
+  mutate(plain = map_chr(domain, ~paste(plain[[.x]], collapse = "; ")))
+```
+
+### how much the numeric family size terms matter
+
+The family size rules name counts of four to seven children but not one to
+three. Check whether those terms recruit posts with ideals, and so could tilt
+the ideal distribution upward.
+
+```{r}
+num_terms <- str_subset(domains$family_size, "children$") %>%
+  str_subset("four|five|six|seven|[4-7]")
+other_terms <- c(setdiff(domains$family_size, num_terms),
+                 unlist(domains[setdiff(collected, "family_size")]))
+
+titles <- replace_na(threads$title, "")
+hit_num <- str_detect(titles, regex(paste(num_terms, collapse = "|"), ignore_case = TRUE))
+hit_other <- str_detect(titles, regex(paste(other_terms, collapse = "|"), ignore_case = TRUE))
+num_only <- threads$thread_id[hit_num & !hit_other]
+
+ideals <- master %>%
+  filter(states_ideal)
+
+n_num <- list(threads = sum(hit_num),
+              only = length(num_only),
+              ideal_posts = sum(ideals$tid %in% num_only),
+              all_ideal = nrow(ideals),
+              mean_all = mean(ideals$ideal_n),
+              mean_excl = mean(ideals$ideal_n[!ideals$tid %in% num_only]))
+n_num
+```
+
+### latex version
+
+```{r}
+keywords_row <- function(d) {
+  sprintf("\\raggedright %s & %s & %s \\\\",
+          d$label, scales::comma(d$n_threads),
+          str_replace_all(d$plain, "'", "\\\\textquotesingle{}"))
+}
+
+## only the four collected domains go in the appendix table
+keywords_shown <- keywords_tab %>% filter(collected)
+keywords_rows <- paste0(map_chr(seq_len(nrow(keywords_shown)), ~keywords_row(keywords_shown[.x, ])),
+                        c(rep("\n\\addlinespace", nrow(keywords_shown) - 1), ""))
+
+keywords_tex <- c(
+  "\\begin{table}[t]",
+  "\\centering",
+  "\\footnotesize",
+  "\\begin{tabular}{p{2.6cm}r p{9.2cm}}",
+  "\\toprule",
+  "\\textbf{Domain} & \\textbf{Threads} & \\textbf{Title keywords} \\\\",
+  "\\midrule",
+  keywords_rows,
+  "\\bottomrule",
+  "\\end{tabular}",
+  sprintf(paste0(
+    "\\caption{Keywords used to identify fertility-related threads on the ",
+    "Nairaland Family board. Each of the %s thread titles was searched for ",
+    "the keywords listed, ignoring capitalization; a title enters a domain ",
+    "if it contains any ",
+    "one of them. Close variants also match (for example, family also ",
+    "matches families, and condom also matches condoms). ``Near'' means the two ",
+    "words appear within a few words of each other. A title may match more ",
+    "than one domain, so the counts are not mutually exclusive. ",
+    "The full text of every thread matching any domain was collected, ",
+    "giving a census of %s threads rather than a sample. Because the screen reads titles only, threads discussing ",
+    "these topics under titles containing none of these terms are not in the ",
+    "corpus. The family size keywords name counts of four to seven children ",
+    "but not one to three. These terms matched %s threads, %s of them through ",
+    "no other keyword, mostly news stories about particular families; those ",
+    "threads contribute %s of the %s posts stating an ideal, and excluding ",
+    "them changes the mean ideal from %.2f to %.2f.}"),
+    scales::comma(nrow(threads)), scales::comma(n_cens),
+    n_num$threads, n_num$only, n_num$ideal_posts,
+    scales::comma(n_num$all_ideal), n_num$mean_all, n_num$mean_excl),
+  "\\label{tab:nairaland_keywords}",
+  "\\end{table}")
+
+writeLines(keywords_tex, here("figures", "nairaland_keywords_table.tex"))
+write_csv(keywords_tab, here("figures", "nairaland_keywords_table.csv"))
+```
+
+## Table A5: developmental idealism quotes
+
+Appendix table of Nairaland posts that invoke, or reject,
+developmental idealism (Thornton 2001, 2005), grouped by the component of
+developmental idealism each expresses. Posts are the 27 developmental-idealism
+picks from the October 2026 full-read quote hunt
+(data/nairaland/qualitative_coding/quotes/quotes_best_overall.csv, sets DI and
+DI_counter).
+
+Excerpts are trimmed by hand. Every fragment between ellipses is checked to
+appear verbatim in the post text, after removing bracketed glosses, so the
+table cannot misquote a post. Usernames are not shown.
+
+### curated excerpts
+
+Bracketed text is a gloss of Nigerian Pidgin or slang; "..." marks a cut.
+
+```{r}
+sections <- c(
+  past    = "The modern family is good: large families belong to the past",
+  models  = "Developmental hierarchy: the West and the elite as models",
+  develop = "The modern family as cause and sign of development",
+  choice  = "Individual choice over family and community pressure",
+  imposed = "Rejection: family planning as a Western imposition",
+  african = "Rejection: defending African family norms")
+
+quotes <- tribble(
+  ~section,  ~tid,    ~page, ~k,  ~excerpt,
+  "past",    1826044, 6, 24, "giving birth to more than 6 or more kids in the 21th century is more like using Super Nintendo game to play FIFA 2014 World Cup.",
+  "past",    2404863, 0, 4,  "We are past the age of giving birth to a football team.",
+  "past",    2906124, 0, 28, "The era of littering the whole compound with kids is past",
+  "past",    2221049, 0, 14, "Gone are the days we chorus ' God gives children. Things now including giving birth should be with moderation.",
+  "past",    1335847, 0, 22, "... like women not being educated is in the past, I think this practice needs to be in the past too.",
+  "past",    1328184, 0, 4,  "This point of view is outdated and not compatible with the times we find ourselves in.",
+  "models",  1112317, 0, 15, "Maximum of 3. Nobody will die, for those that usually say if witch/enemies delete some. Obama has only two. No witch.",
+  "models",  1936089, 4, 26, "It suprises me 2 see ppl talk of 4,5 or more kids @ dis era. Is not mater of resources but of Mentality. (Hw many did Obama n Clinton give birth to?)",
+  "models",  3243032, 1, 4,  "One is enough. Even in a bouyant economy, ex-Presidentt Bill Clinton has only Chelsea Clinton.",
+  "models",  4625522, 4, 12, "That is the difference between the west and Africa. They deal with facts, statistics, planning, the economics of having children",
+  "models",  3243032, 1, 24, "People (Nigerians) should take a cue from the elite in the society",
+  "models",  3812499, 0, 5,  "My opinion father, mother and child. Very ideal, like China!",
+  "develop", 1090304, 0, 27, "In this age and time, even if you are Bill Gates, more than 3 kids is too much! The lesser you have, the higher their quality of life will be.",
+  "develop", 1112317, 0, 11, "Breeding children like pigs is of a poverty/ignorant mentality. I checked thru d list of the richest men in africa ... the person w highest no of children on the list is 3.",
+  "develop", 1328184, 0, 9,  "they should better wake up to civilisation. One of the best thing that has ever happned to mankind as regards population control is condom!",
+  "develop", 4625522, 6, 1,  "Illiteracy is a disease walahi [I swear]. A medical injection or pin insertion at the arm after the second child in a good hospital would have prevented all these nonsense.",
+  "develop", 1826044, 6, 22, "Nigeria is an overpopulated country. We need a China-style one family-one child policy.",
+  "choice",  3243032, 5, 10, "If u r choosing numbers of children without carrying your woman along in dis modern time u r deceiving yourself. 1 tablet will wash all your plans out.",
+  "choice",  1110348, 0, 14, "Everyone keeps winking or smiling smugly when i and hubby emphatically state we dont want anymore kids ... All this from supposedly educated people.",
+  "imposed", 2154811, 4, 23, "America should go and relax with their family planning shit. we will use withdrawal and timetable. if e no work then the child is a new Blessing.",
+  "imposed", 1280728, 0, 13, "Everybody is saying 3!haba [come on]! Werin happen [what happened]!oyinbo [white people's] way!I go born 1 dozen! Period!",
+  "imposed", 1280728, 7, 9,  "I'm going for six. I'm not gonna pretend I'm caucasian pretending economy is the reason. Children are our crowns at old age.",
+  "imposed", 4812119, 1, 7,  "Family planning is genocide. The west is trying to reduce the population in Africa",
+  "imposed", 1893877, 0, 12, "Abeg [please], oyinbos [white people], we don't want this kain [kind of] science biko [please]",
+  "african", 2830302, 2, 4,  "IN THOSE DAY WOMEN WERE NOT EXPECTED TO TAKE IN CONTRACEPTIVES, these type of women and young men will simply say you are of the old generation.",
+  "african", 2943836, 4, 1,  "The truth is when it comes to the African context, the man is in charge",
+  "african", 4668086, 2, 12, "u dnt live in Africa and try to espouse principles prevalent in d More developed world")
+
+stopifnot(all(quotes$section %in% names(sections)),
+          !anyDuplicated(quotes[c("tid", "page", "k")]))
+```
+
+### verify excerpts against the corpus
+
+```{r}
+quotes <- quotes %>%
+  left_join(posts, by = c("tid", "page", "k"))
+stopifnot(!anyNA(quotes$text))
+
+## squash whitespace so line breaks in posts do not break the match
+squash <- function(x) str_squish(x)
+
+fragments_ok <- function(excerpt, text) {
+  frags <- excerpt %>%
+    str_remove_all("\\s*\\[[^]]*\\]") %>%
+    str_split(fixed("...")) %>%
+    pluck(1) %>%
+    str_trim() %>%
+    discard(~ .x == "")
+  all(map_lgl(frags, ~ str_detect(squash(text), fixed(squash(.x)))))
+}
+
+quotes <- quotes %>%
+  mutate(verbatim = map2_lgl(excerpt, text, fragments_ok))
+
+if (!all(quotes$verbatim)) {
+  print(quotes %>% filter(!verbatim) %>% select(tid, page, k, excerpt))
+  stop("excerpt not found verbatim in post text")
+}
+cat("all", nrow(quotes), "excerpts found verbatim\n")
+```
+
+### latex table
+
+```{r}
+tex_escape <- function(x) {
+  x %>%
+    str_replace_all("([&%$#_{}])", "\\\\\\1") %>%
+    str_replace_all("~", "\\\\textasciitilde{}") %>%
+    str_replace_all("\\.\\.\\.", "\\\\ldots{}")
+}
+
+section_rows <- function(s) {
+  d <- quotes %>% filter(section == s)
+  c(sprintf("\\multicolumn{2}{l}{\\textit{%s}} \\\\", sections[[s]]),
+    sprintf("``%s'' & %s \\\\", tex_escape(d$excerpt), d$year))
+}
+
+n_endorse <- sum(!quotes$section %in% c("imposed", "african"))
+n_reject <- nrow(quotes) - n_endorse
+
+quotes_tex <- c(
+  "\\begin{table}[p]",
+  "\\centering",
+  "\\scriptsize",
+  "\\begin{tabular}{p{13.2cm}c}",
+  "\\toprule",
+  "\\textbf{Excerpt} & \\textbf{Year} \\\\",
+  "\\midrule",
+  unlist(map(names(sections), ~ c(section_rows(.x), "\\addlinespace"))) %>%
+    head(-1),
+  "\\bottomrule",
+  "\\end{tabular}",
+  sprintf(paste0(
+    "\\caption{Nairaland posts invoking or rejecting developmental idealism, ",
+    "grouped by the component of developmental idealism each expresses ",
+    "\\citep{thornton_2001, thornton_2005}. The first four panels show %s posts ",
+    "that endorse developmental idealism; the last two show %s posts that ",
+    "reject it. Posts were selected from a full reading of all posts coded as ",
+    "endorsing or opposing a fertility script and of all posts giving a ",
+    "rationale for a stated ideal, 2010--2018. The table illustrates the forms ",
+    "these arguments take and is not a measure of their prevalence. Excerpts ",
+    "are quoted as written, including original spelling; ellipses mark cuts ",
+    "and bracketed text glosses Nigerian Pidgin or slang. Usernames are omitted.}"),
+    n_endorse, n_reject),
+  "\\label{tab:nairaland_di_quotes}",
+  "\\end{table}")
+
+writeLines(quotes_tex, here("figures", "nairaland_di_quotes_table.tex"))
+```

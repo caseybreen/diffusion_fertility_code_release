@@ -59,8 +59,8 @@ cluster_TFR <- cluster_TFR %>%
     Class %in% c("No phone, 3g", "No phone, no 3g") ~ "No mobile phone",
   )) %>% 
   mutate(three_g = case_when(
-    Class %in% c("Phone, 3g", "No phone, 3g") ~ "3G+ Coverage",
-    Class %in% c("Phone, no 3g", "No phone, no 3g") ~ "No 3G",
+    Class %in% c("Phone, 3g", "No phone, 3g") ~ "High 3G+ Coverage",
+    Class %in% c("Phone, no 3g", "No phone, no 3g") ~ "Low 3G+ Coverage",
   ))
 
 # Plot the data

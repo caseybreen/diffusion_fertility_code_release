@@ -125,3 +125,38 @@ ggsave(plot = internet_use_plot,
 
 
 
+## Change in coverage vs. change in GDP at the cluster level (appendix)
+
+```{r}
+## cluster-level change in 3G coverage and GDP between 2010 and 2018
+cluster_change <- birth_panel %>%
+  distinct(v001, year, pop_share_covered_3g, gdp_wght) %>%
+  filter(year %in% c(2010, 2018)) %>%
+  pivot_wider(names_from = year, values_from = c(pop_share_covered_3g, gdp_wght)) %>%
+  mutate(coverage_change = pop_share_covered_3g_2018 - pop_share_covered_3g_2010,
+         gdp_change = gdp_wght_2018 - gdp_wght_2010,
+         gdp_change_sd = (gdp_change - mean(gdp_change, na.rm = TRUE)) / sd(gdp_change, na.rm = TRUE)) %>%
+  filter(!is.na(coverage_change), !is.na(gdp_change_sd))
+
+## share of variance in GDP change explained by coverage change
+r_squared <- summary(lm(gdp_change_sd ~ coverage_change, data = cluster_change))$r.squared
+
+## create plot (a few outlying clusters fall outside the plotted range)
+coverage_gdp_plot <- cluster_change %>%
+  ggplot(aes(x = coverage_change, y = gdp_change_sd)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE, color = "darkblue") +
+  annotate("text", x = 0.05, y = 2.7, hjust = 0, size = 4.5,
+           label = paste0("R² = ", format(round(r_squared, 3), nsmall = 3))) +
+  coord_cartesian(ylim = c(-3, 3)) +
+  cowplot::theme_cowplot() +
+  labs(x = "Change in Mobile Internet Coverage (2010–2018)",
+       y = "Change in GDP, SD units (2010-2018)") +
+  theme(axis.title.y = element_text(face = "bold", colour = "black"),
+        axis.title.x = element_text(face = "bold", colour = "black"))
+
+# Save plot
+ggsave(plot = coverage_gdp_plot,
+       filename = here("figures", "appendix_coverage_gdp_change.png"),
+       height = 4, width = 6, bg = "white")
+```

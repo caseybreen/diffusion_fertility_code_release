@@ -17,9 +17,13 @@ pacman::p_load(
   DHS.rates,      # Calculate DHS rates
   ggsci,          # Colors for ggplot 
   survey,          # Survey package 
-  gtrendsR,
-  zoo,
-  jsonlite)
+  gtrendsR,       # Google Trends queries
+  zoo,            # Rolling means
+  jsonlite,       # Read JSON lines
+  knitr,          # Run .Rmd files as scripts
+  tictoc,         # Timing
+  glue,           # String interpolation
+  readxl)         # Read Excel coding sheets
 
 ## custom color schemes
 cudb <- c("#49b7fc", "#ff7b00", "#17d898", "#ff0083", "#0015ff", "#e5d200", "#999999")

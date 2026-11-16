@@ -7,16 +7,17 @@ author: Casey Breen
 
 This script runs all code to replicate figures and tables. 
 
-The scripts are numbered in the order they should be run.
+The scripts are numbered in the order they should be run. Scripts 01 to 11 are
+run first. `scraping/run_nairaland.R` then builds the two Nairaland analysis files from
+the qualitative coding and runs scripts 12 and 13, which read them.
 
 ```{r}
 ## Library packages 
 library(here)
 source(here("code", "helpers.R"))
 
-## List of rmd files 
-rmd_files <- list.files(path = file.path(here("code//")), pattern=".Rmd")   
-rmd_files <- rmd_files[!rmd_files %in% c("00_run_all.Rmd", "07_google_trends.Rmd")]
+## List of rmd files (scripts 01 to 11)
+rmd_files <- list.files(path = here("code"), pattern = "^(0[1-9]|1[01])_.*\\.Rmd$")
 
 ## Run all files 
 for (cur_file in rmd_files) {
@@ -27,4 +28,7 @@ for (cur_file in rmd_files) {
   	tictoc::toc()
 	cat("================================\n")
 }
+
+## Nairaland analysis files and scripts 12 and 13
+source(here("code", "scraping", "run_nairaland.R"))
 ```

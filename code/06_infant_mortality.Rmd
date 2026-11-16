@@ -38,7 +38,7 @@ arrange(v001, year) %>%
 ## restrict to people who lived in same house during window 
 birth_panel_filtered <- birth_panel_filtered %>% 
   filter(year %in% 2010:2018) %>% 
-    filter(v104 > 5)
+    filter(v104 > 5, v104 <= 95) ## more than 5 years at current residence (95 = always); drops visitors (96)
 
 
 birth_panel_mortality <- birth_panel_filtered %>% 

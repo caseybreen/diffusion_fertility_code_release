@@ -5,6 +5,10 @@ author: Casey Breen
 
 Summary: query google trends and normalize it 
 
+Google Trends returns a slightly different sample each time it is queried, so
+the query results are saved to `data/google_trends.csv` and read from there.
+Delete that file to pull the data again.
+
 ```{r}
 ## library packages 
 library(here)
@@ -15,14 +19,31 @@ source(here("code", "helpers.R"))
 ```{r}
 keywords <- c("postinor", "birth control", "iud", "depo")
 keywords2 <- c("postinor", "implant", "condom")
+normative <- c("nuclear family", "big family", "small family", "family size", "child spacing")
 
-res <- gtrends(keyword = keywords, geo = c("NG"), time = "2009-01-01 2018-01-01")
-res2 <- gtrends(keyword = keywords2, geo = c("NG"), time = "2009-01-01 2018-01-01")
+## query google trends once and save the results
+trends_file <- here("data", "google_trends.csv")
 
-df_contraception <- bind_rows(
-  mutate(res$interest_over_time, source = "res"),
-  mutate(res2$interest_over_time, source = "res2")
-) %>%
+if (!file.exists(trends_file)) {
+  res <- gtrends(keyword = keywords, geo = c("NG"), time = "2009-01-01 2018-01-01")
+  res2 <- gtrends(keyword = keywords2, geo = c("NG"), time = "2009-01-01 2018-01-01")
+  res_norm <- gtrends(keyword = normative, geo = c("NG"), time = "2010-01-01 2018-01-01")
+
+  ## hits are stored as text because google reports very low values as "<1"
+  bind_rows(
+    mutate(res$interest_over_time, source = "res", hits = as.character(hits)),
+    mutate(res2$interest_over_time, source = "res2", hits = as.character(hits)),
+    mutate(res_norm$interest_over_time, source = "res_norm", hits = as.character(hits))
+  ) %>%
+    write_csv(trends_file)
+}
+
+## read saved results; code "<1" as 0.5
+trends <- read_csv(trends_file, col_types = cols(hits = col_character())) %>%
+  mutate(hits = as.numeric(if_else(hits == "<1", "0.5", hits)))
+
+df_contraception <- trends %>%
+  filter(source %in% c("res", "res2")) %>%
   arrange(keyword, date) %>%
   group_by(keyword) %>%
   mutate(
@@ -64,7 +85,8 @@ contraception_fig <- df_contraception %>%
     direction = "y",
     hjust = 0,
     segment.color = NA,
-    show.legend = FALSE
+    show.legend = FALSE,
+    seed = 1
   ) +
   theme(legend.position = "NA")
   
@@ -73,16 +95,9 @@ contraception_fig <- df_contraception %>%
 
 
 ```{r}
-normative <- c("nuclear family", "big family", "small family", "family size", "child spacing")
-
-# keywords <- c("small family benefits", "small family lifestyle", "why have fewer children", "is large family good", "family size in nigeria")
-
-res_norm <- gtrends(keyword = normative, geo = c("NG"), time = "2010-01-01 2018-01-01")
-
 ## df 
-df <- bind_rows(
-  mutate(res_norm$interest_over_time, source = "res"),
-) %>%
+df <- trends %>%
+  filter(source == "res_norm") %>%
   arrange(keyword, date) %>%
   group_by(keyword) %>%
   mutate(
@@ -126,7 +141,8 @@ normative_family_size_fig <- df %>%
     direction = "y",
     hjust = 0,
     segment.color = NA,
-    show.legend = FALSE
+    show.legend = FALSE,
+    seed = 1
   ) +
   theme(legend.position = "NA")
 ```

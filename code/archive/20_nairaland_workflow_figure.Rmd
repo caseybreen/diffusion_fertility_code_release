@@ -1,0 +1,116 @@
+---
+title: "Nairaland workflow figure"
+author: Casey Breen
+---
+
+Summary: Write the corpus-construction workflow figure
+(figures/nairaland_workflow.tex, TikZ) with every count read from the data,
+so the boxes cannot drift from the exhibits. Funnel counts come from the
+thread census and full-text scrape; the ideals branch from the master list;
+the scripts branch from the consensus script coding.
+
+```{r}
+## Library packages
+library(here)
+source(here("code", "helpers.R"))
+```
+
+## counts
+
+```{r}
+threads <- read_csv(here("data", "nairaland", "prep", "threads_dated.csv"))
+posts <- read_csv(here("data", "nairaland", "prep", "posts_complete.csv"),
+                  col_select = c(tid))
+master <- read_csv(here("data", "nairaland_ideals_master.csv"))
+sc <- read_csv(here("data", "scripts_coded_consensus.csv"))
+
+## threads in the four fertility domains (title keyword rules)
+four <- threads %>%
+  filter(d_family_size | d_childbearing | d_family_planning | d_parenting_cost)
+
+n <- list(
+  census     = nrow(threads),
+  domain_thr = nrow(four),
+  domain_pst = sum(posts$tid %in% four$thread_id),
+  window_thr = n_distinct(sc$tid),
+  window_pst = nrow(sc),
+  candidates = nrow(master),
+  ideal      = sum(master$states_ideal),
+  rationale  = sum(master$gives_rationale),
+  endorse    = sum(sc$endorses_planning | sc$endorses_modern | sc$endorses_autonomy),
+  oppose     = sum(sc$opposes_planning | sc$opposes_modern | sc$denies_autonomy),
+  either     = sum(sc$endorses_planning | sc$endorses_modern | sc$endorses_autonomy |
+                   sc$opposes_planning | sc$opposes_modern | sc$denies_autonomy))
+
+fmt <- function(x) scales::comma(x)
+```
+
+## write tikz
+
+```{r}
+tex <- c(
+  "% Workflow figure: how the Nairaland corpus is constructed and coded.",
+  "% Written by code/20_nairaland_workflow_figure.Rmd; do not edit by hand.",
+  "% Requires: \\usepackage{tikz} and \\usetikzlibrary{arrows.meta, positioning}",
+  "\\begin{figure}[t]",
+  "\\centering",
+  "\\begin{tikzpicture}[",
+  "  box/.style  = {draw, rounded corners = 2pt, align = center,",
+  "                 font = \\footnotesize, inner sep = 5pt, text width = 4.6cm},",
+  "  wide/.style = {box, text width = 7.6cm},",
+  "  lab/.style = {font = \\scriptsize\\itshape, align = center, text width = 3.4cm},",
+  "  arr/.style  = {-{Stealth[length=2mm]}, thick},",
+  "  node distance = 0.55cm and 0.7cm]",
+  "",
+  "% ---- shared funnel -----------------------------------------------------------",
+  sprintf("\\node[wide] (census) {\\textbf{Census of the Nairaland Family board}\\\\ %s threads};",
+          fmt(n$census)),
+  "",
+  sprintf(paste0("\\node[wide, below = 0.75cm of census] (screen) {\\textbf{Fertility-Related Threads}\\\\ ",
+                 "\\textit{Family size, childbearing, family planning, costs of parenting}\\\\ ",
+                 "%s threads; full text of all %s posts collected};"),
+          fmt(n$domain_thr), fmt(n$domain_pst)),
+  "",
+  sprintf("\\node[wide, below = 0.75cm of screen] (window) {\\textbf{Study window 2010--2018}\\\\ %s threads; %s posts};",
+          fmt(n$window_thr), fmt(n$window_pst)),
+  "",
+  "\\draw[arr] (census) -- node[lab, right = 0.15cm] {keyword rules\\\\ on thread titles} (screen);",
+  "\\draw[arr] (screen) -- node[lab, right = 0.15cm] {post-level\\\\ timestamps} (window);",
+  "",
+  "% ---- branch A: ideals --------------------------------------------------------",
+  sprintf(paste0("\\node[box, below left = 0.9cm and -1.4cm of window] (ideals) ",
+                 "{\\textbf{Stated family-size ideals}\\\\ %s candidate posts hand-coded;\\\\ %s state an ideal};"),
+          fmt(n$candidates), fmt(n$ideal)),
+  "",
+  sprintf("\\node[box, below = of ideals] (rationales) {\\textbf{Classify Rationales}\\\\ %s posts provide\\\\ explicit rationale};",
+          fmt(n$rationale)),
+  "",
+  "% ---- branch B: scripts -------------------------------------------------------",
+  ## matches the box wording used in the paper; either = endorse or oppose
+  sprintf(paste0("\\node[box, below right = 0.9cm and -1.4cm of window] (scripts) ",
+                 "{\\textbf{Endorsement analysis}\\\\ %s posts endorse or reject\\\\ ",
+                 "a fertility-related script};"),
+          fmt(n$either)),
+  "",
+  "\\draw[arr] (window.south) -- ++(0, -0.3) -| (ideals.north);",
+  "\\draw[arr] (window.south) -- ++(0, -0.3) -| (scripts.north);",
+  "\\draw[arr] (ideals) -- (rationales);",
+  "",
+  "\\end{tikzpicture}",
+  sprintf(paste0(
+    "\\caption{Construction of the Nairaland analysis corpus. All %s threads ",
+    "on the Family board were screened by title keywords; the full text of every ",
+    "thread in the four fertility-relevant domains was collected. Posts written ",
+    "2010--2018 form the analysis corpus. The left branch identifies posts stating ",
+    "an ideal family size and codes the rationales they give; the right branch ",
+    "codes every post for endorsement of and opposition to three fertility ",
+    "scripts. Candidate ideal posts were identified by a language-model screen and ",
+    "then hand-coded by two coders, with disagreements reconciled. Script codes are ",
+    "from two independent language-model codings under identical instructions; a ",
+    "post is counted only where both codings agree. No keyword filtering was ",
+    "applied within threads.}"), fmt(n$census)),
+  "\\label{fig:nairaland_workflow}",
+  "\\end{figure}")
+
+writeLines(tex, here("figures", "nairaland_workflow.tex"))
+```
