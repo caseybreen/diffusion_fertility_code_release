@@ -67,6 +67,16 @@ The code writes the following files to `data/`:
 - `scripts_coded_consensus.csv`: consensus coding of fertility scripts (`scraping/run_nairaland.R`)
 - `nairaland_ideals_master.csv`: reconciled human coding of stated ideal family size and rationales (`scraping/run_nairaland.R`)
 
+### Data availability
+
+------------
+
+The Nigeria Demographic and Health Surveys (DHS) data are available from the DHS Program at https://dhsprogram.com, subject to registration and approval of a research request: Nigeria Demographic and Health Surveys, https://dhsprogram.com/Countries/Country-Main.cfm?ctry_id=30.
+
+Mobile network coverage data for Nigeria were obtained from the GSMA Mobile for Development Foundation, Inc. (GSMA Connectivity Maps) under a License and Confidentiality Agreement. Under the terms of this agreement the data are confidential and cannot be shared by the authors. Researchers may request access directly from the GSMA Mobile for Development Foundation.
+
+Mobile coverage data were also drawn from the Collins Bartholomew Mobile Coverage Explorer, a proprietary dataset compiled by Collins Bartholomew Ltd from GSMA operator submissions and licensed to the University of Oxford through the Bodleian Libraries. Licence terms restrict use to members of the licensing institution and prohibit redistribution. The data can be purchased from Collins Bartholomew Ltd or accessed through institutions that hold a licence.
+
 ### Code 
 
 ------------
