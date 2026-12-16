@@ -29,43 +29,10 @@ This repository includes code to replicate the figures and tables in the paper. 
 the steps outlined below: 
 
 1. Clone this repository.
-2. Download the `data.zip` file from the OSF repository [forthcoming], move it to the root level of this repository (alongside the `code/` folder), and unzip it to create a `data/` folder.
-3. Download the DHS and IPUMS-DHS files listed under Data and place them in `data/`. These files cannot be redistributed.
-4. Open `diffusion_fertility_code_release.Rproj` and run `code/00_run_all.Rmd`, which runs all code (about three minutes). Scripts can also be run individually in numbered order.
+2. Obtain the data (see Data availability below) and place the files in a `data/` folder at the root level of this repository (alongside the `code/` folder). The data are not included in this repository.
+3. Open `diffusion_fertility_code_release.Rproj` and run `code/00_run_all.Rmd`, which runs all code (about three minutes). Scripts can also be run individually in numbered order.
 
 Required R packages are installed and loaded by `code/helpers.R` using `pacman`.
-
-### Data 
-
-------------
-
-The `data/` folder holds the following input files.
-
-| File | Contents | Source | In `data.zip` |
-|---|---|---|---|
-| `NGBR7BFL.DTA` | 2018 Nigeria DHS, births recode (Stata) | [The DHS Program](https://dhsprogram.com/data/), registration required | No |
-| `NGIR7BFL.DTA` | 2018 Nigeria DHS, individual (women's) recode (Stata) | [The DHS Program](https://dhsprogram.com/data/), registration required | No |
-| `idhs_00002.csv` | IPUMS-DHS extract of women in the Nigeria samples (1990 to 2018) | [IPUMS-DHS](https://www.idhsdata.org/), registration required | No |
-| `coverage_indicators_allyears.csv` | Share of each DHS cluster buffer covered by 2G and 3G+ service, by year | Authors' calculations from GSMA coverage maps | Yes |
-| `ng_adm0_coverage.csv`, `ng_adm2_coverage.csv` | National and admin-2 3G+ coverage shares, by year | Authors' calculations from GSMA coverage maps | Yes |
-| `xwalk_ng.csv` | Crosswalk from DHS clusters to GADM admin-1 and admin-2 units | Authors' calculations | Yes |
-| `time_variant_covariates_ng.csv` | Cluster-year covariates (nightlights, GDP, temperature, rainfall, road density, conflict events, forest cover) | Authors' calculations from the sources cited in the paper | Yes |
-| `google_trends.csv` | Google Trends query results for Nigeria, pulled November 16, 2026 | Google Trends, via `gtrendsR` | Yes |
-| `nairaland/raw/` | Nairaland Family-board thread listings and the full text of fertility-related threads, collected August 18, 2026 | Collected with `code/scraping/` | Yes |
-| `nairaland/prep/threads_dated.csv` | Thread listings classified into family-life domains | Built by `code/scraping/3_classify_and_date.R` | Yes |
-| `nairaland/qualitative_coding/` | Coding instructions, LLM and human codings, reconciliation sheets, and validation checks (see the README in that folder) | Authors | Yes |
-
-The IPUMS-DHS extract contains the following variables: `SAMPLE`, `SAMPLESTR`, `COUNTRY`, `YEAR`, `IDHSPID`, `IDHSHID`,
-`DHSID`, `IDHSPSU`, `IDHSSTRATA`, `CASEID`, `HHID`, `PSU`, `STRATA`, `DOMAIN`, `HHNUM`, `CLUSTERNO`, `LINENO`, `PERWEIGHT`,
-`POPWT`, `AWFACTT`, `AWFACTU`, `AWFACTR`, `AWFACTE`, `AWFACTW`, `DVWEIGHT`, `URBAN`, `GEO_NG2003_2021`, `GEOALT_NG2008_2021`,
-`AGE`, `AGE5YEAR`, `RESIDENT`, `RELIGION`, `MARSTAT`, `CHEB`, `CURRWORK`, `WEALTHQ`, `WEALTHS`, `EDUCLVL`, `EDYRTOTAL`, `IDEALKID`.
-
-The code writes the following files to `data/`:
-
-- `birth_panel.csv`: woman-year analysis panel (script `01`)
-- `nairaland/prep/threads_analysis.csv`, `posts_complete.csv`: Nairaland analysis corpus (script `10`)
-- `scripts_coded_consensus.csv`: consensus coding of fertility scripts (`scraping/run_nairaland.R`)
-- `nairaland_ideals_master.csv`: reconciled human coding of stated ideal family size and rationales (`scraping/run_nairaland.R`)
 
 ### Data availability
 
