@@ -74,41 +74,6 @@ The scripts that collected the Nairaland data are in `code/scraping/` and docume
 to be rerun. Rerunning them collects the forum as it stands today, not the August 18, 2026 collection used in the paper.
 Superseded scripts are kept in `code/archive/`.
 
-### Figures and tables
-
-------------
-
-All output is written to `figures/`.
-
-| Exhibit | Script | Output file |
-|---|---|---|
-| Figure 1 | `02` | `fig1_expansion_3g_plot.png` |
-| Figure 2 | Conceptual diagram, no code | |
-| Figure 3 | `03` | `fig3_nigeria_tfr_plot.png` |
-| Figure 4 | `04` | `fig4_effect_plot.png` |
-| Figure 5 | `04` | `fig5_effect_heterogeneity_combined.png` |
-| Figure 6 | `05` | `fig6_misc_mechanism_plot.png` |
-| Figure 7 | `05` | `fig7_contraception_figure.png` |
-| Figure 8 | `05` | `fig8_empower_plot.png` |
-| Figure 9 | `12` | `fig9_nairaland_rationales_plot.png` |
-| Table 1 | `13` | `nairaland_scripts_table.tex` |
-| Figure A1 | Drawn from the GSMA coverage maps, which are not part of this package | `appendix_expansion_plot.png` |
-| Figure A2 | Illustration, no code | |
-| Figure A3 | `04` | `appendix_event_study.png` |
-| Figure A4 | `06` | `appendix_effect_infant_mortality.png` |
-| Figure A5 | `archive/20_nairaland_workflow_figure.Rmd` (not run by `00_run_all.Rmd`) | `nairaland_workflow.tex` |
-| Figure A6 | Screenshot, no code | |
-| Figure A7 | `07` | `appendix_google_trends_plot.png` |
-| Figure A8 | `08` | `appendix_ideal_family_size_plot.png` |
-| Figure A9 | `09` | `appendix_effect_plot_no_sample_restrictions.png` |
-| Figure A10 | `02` | `appendix_3g_individual_use.png` |
-| Figure A11 | `02` | `appendix_coverage_gdp_change.png` |
-| Table A1 | `13` | `nairaland_keywords_table.tex` |
-| Tables A2 to A4 | Written by hand from the coding instructions in `data/nairaland/qualitative_coding/` | `nairaland_codebooks.tex` |
-| Table A5 | `13` | `nairaland_di_quotes_table.tex` |
-| Table A6 | `05` | `mechanism_table.tex` |
-| Table A7 | `04` | `main_result.tex` |
-
 ### Authors
 
 - [Casey Breen](https://caseybreen.com)
